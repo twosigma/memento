@@ -291,7 +291,10 @@ class MementoCodec:
         elif isinstance(obj, str):
             return {"type": ResultType.string.name, "value": obj}
         elif isinstance(obj, bytes):
-            return {"type": ResultType.binary.name, "value": base64.b64encode(obj)}
+            return {
+                "type": ResultType.binary.name,
+                "value": base64.b64encode(obj).decode("ascii"),
+            }
         elif isinstance(obj, int) or isinstance(obj, float):
             return {"type": ResultType.number.name, "value": obj}
         elif isinstance(obj, np.ndarray):
@@ -301,7 +304,7 @@ class MementoCodec:
                     "more than 1 dimension"
                 )
 
-            if obj.dtype == np.bool:
+            if obj.dtype == np.bool_:
                 type_str = ResultType.array_boolean.name
             elif obj.dtype == np.int8:
                 type_str = ResultType.array_int8.name
@@ -318,7 +321,7 @@ class MementoCodec:
             else:
                 raise ValueError("Unknown numpy array type: {}".format(obj.dtype))
 
-            return {"type": type_str, "value": [x for x in obj]}
+            return {"type": type_str, "value": obj.tolist()}
         elif isinstance(obj, Callable):
             if not isinstance(obj, MementoFunctionType):
                 raise ValueError(
@@ -381,7 +384,7 @@ class MementoCodec:
         elif obj_type == ResultType.binary.name:
             return base64.b64decode(value)
         elif obj_type == ResultType.array_boolean.name:
-            return np.array(value, dtype=np.bool)
+            return np.array(value, dtype=np.bool_)
         elif obj_type == ResultType.array_int8.name:
             return np.array(value, dtype=np.int8)
         elif obj_type == ResultType.array_int16.name:
