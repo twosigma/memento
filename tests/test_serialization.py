@@ -12,8 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import datetime
+import json
 import shutil
 import tempfile
+
+import numpy as np
 
 import twosigma.memento as m
 from twosigma.memento import (
@@ -118,6 +121,27 @@ class TestSerialization:
             MementoCodec.encode_recursive_context(obj)
         )
         assert obj.__dict__ == result.__dict__
+
+    def test_binary_arg_json_round_trip(self):
+        obj = b"\x00\xff"
+        encoded = json.dumps(MementoCodec.encode_arg(obj))
+        assert MementoCodec.decode_arg(json.loads(encoded)) == obj
+
+    def test_array_arg_json_round_trip(self):
+        for dtype in (
+            np.bool_,
+            np.int8,
+            np.int16,
+            np.int32,
+            np.int64,
+            np.float32,
+            np.float64,
+        ):
+            obj = np.array([0, 1], dtype=dtype)
+            encoded = json.dumps(MementoCodec.encode_arg(obj))
+            result = MementoCodec.decode_arg(json.loads(encoded))
+            assert result.dtype == obj.dtype
+            np.testing.assert_array_equal(result, obj)
 
     def test_arg(self):
         obj = fn_test
