@@ -63,13 +63,28 @@ __all__ = [
 ]
 
 
+_PLUGIN_GROUP = "twosigma.memento.plugin"
+
+
+def _plugin_entry_points():
+    """
+    Return the entry points registered in the Memento plugin group.
+
+    ``importlib.metadata.entry_points()`` returns a dict of groups on Python 3.8
+    and 3.9, and an object with a ``select()`` method on later versions.
+    """
+    all_entry_points = entry_points()
+    if hasattr(all_entry_points, "select"):
+        return all_entry_points.select(group=_PLUGIN_GROUP)
+    return all_entry_points.get(_PLUGIN_GROUP, [])
+
+
 def _load_plugins():
     """
     Dynamically load plugins by importing their modules.
     """
-    for entry_point in entry_points():
-        if "group" in entry_point and entry_point.group == "twosigma.memento.plugin":
-            importlib.import_module(entry_point.name)
+    for entry_point in _plugin_entry_points():
+        importlib.import_module(entry_point.name)
 
 
 _load_plugins()
