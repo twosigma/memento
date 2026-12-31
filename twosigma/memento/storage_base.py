@@ -1230,7 +1230,11 @@ class MemoryCache:
 
     def put(self, memento: Memento, result: object, has_result: bool):
         cache_key = self._cache_key_for_memento(memento)
+        # An oversized replacement may only be held weakly, or not at all.
+        # Never let the previous result mask it on a subsequent lookup.
+        self._evict(cache_key)
         if has_result:
+            self.refs.pop(cache_key, None)
             self._put_ref(cache_key, result)
 
         # If the object is too big to fit in the cache, return immediately
@@ -1244,9 +1248,6 @@ class MemoryCache:
         if isinstance(result, pd.DataFrame) or isinstance(result, pd.Series):
             result = result.copy()
             self._put_ref(cache_key, result)
-
-        # Remove any existing cached items for this memento
-        self._evict(cache_key)
 
         # Free up memory in the cache (if needed) by discarding LRU
         while (
