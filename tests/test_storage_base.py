@@ -144,6 +144,30 @@ class TestMemoryCache:
 
         assert [None] == cache.get_mementos([fn_ref.fn_reference_with_arg_hash()])
 
+    def test_oversized_replacement_drops_cached_result(self):
+        cache = MemoryCache(1)
+        memento = self.get_dummy_memento()
+        cache.put(memento, 1, has_result=True)
+        large = np.zeros(2 * 1024 * 1024, dtype=np.uint8)
+        cache.put(memento, large, has_result=True)
+
+        # The new array is still available by weak reference only.
+        assert cache.read_result(memento) is large
+        assert cache.memory_usage == 0
+        assert not cache.lru_deque
+        del large
+        with pytest.raises(KeyError):
+            cache.read_result(memento)
+
+    def test_nonweakref_replacement_drops_old_reference(self):
+        cache = MemoryCache(1)
+        memento = self.get_dummy_memento()
+        original = np.arange(3)
+        cache.put(memento, original, has_result=True)
+        cache.put(memento, bytes(2 * 1024 * 1024), has_result=True)
+        with pytest.raises(KeyError):
+            cache.read_result(memento)
+
     def test_is_memoized(self):
         cache = MemoryCache(1)
         memento = self.get_dummy_memento()
