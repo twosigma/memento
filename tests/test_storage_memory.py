@@ -56,6 +56,23 @@ class TestStorageMemory(StorageBackendTester):
 
     # The rest of the test methods come from StorageBackendTester
 
+    def test_listing_and_forgetting_do_not_register_empty_functions(self):
+        from tests.test_storage_backend import fn1
+
+        ref = m.FunctionReference(fn1)
+        assert self.backend.list_mementos(ref) == []
+        assert self.backend.list_functions() == []
+        fn1(1)
+        fn1(2)
+        self.backend.forget_call(
+            self.backend.list_mementos(ref)[0]
+            .invocation_metadata.fn_reference_with_args.fn_reference_with_arg_hash()
+        )
+        assert len(self.backend.list_functions()) == 1
+        self.backend.forget_function(ref)
+        assert self.backend.list_functions() == []
+        assert self.backend.is_memoized(ref, "unknown") is False
+
     def test_make_url_for_result(self):
         # This test is not applicable for the memory store
         pass

@@ -74,9 +74,9 @@ class MemoryStorageBackend(StorageBackend):
         results = []
         for fn_ref_with_arg_hash in fns:
             try:
-                memento_dict = self.mementos[
-                    fn_ref_with_arg_hash.fn_reference.qualified_name
-                ]
+                memento_dict = self.mementos.get(
+                    fn_ref_with_arg_hash.fn_reference.qualified_name, {}
+                )
                 memento = memento_dict.get(fn_ref_with_arg_hash.arg_hash)
             except FunctionNotFoundError:
                 memento = None
@@ -118,8 +118,7 @@ class MemoryStorageBackend(StorageBackend):
         metadata_dict[key] = value
 
     def is_memoized(self, fn_reference: FunctionReference, arg_hash: str) -> bool:
-        memento_dict = self.mementos.get(fn_reference.qualified_name)
-        return memento_dict and arg_hash in memento_dict
+        return arg_hash in self.mementos.get(fn_reference.qualified_name, {})
 
     def is_all_memoized(self, fns: Iterable[FunctionReferenceWithArguments]) -> bool:
         return all(
@@ -135,7 +134,7 @@ class MemoryStorageBackend(StorageBackend):
         ]
 
     def list_mementos(self, fn: FunctionReference, limit: int = None) -> List[Memento]:
-        return list(self.mementos[fn.qualified_name].values())[0:limit]
+        return list(self.mementos.get(fn.qualified_name, {}).values())[0:limit]
 
     def memoize(self, key_override: str, memento: Memento, result: object) -> None:
         if self.read_only:
@@ -159,9 +158,11 @@ class MemoryStorageBackend(StorageBackend):
         qualified_name = fn_with_arg_hash.fn_reference.qualified_name
         arg_hash = fn_with_arg_hash.arg_hash
         memento_key = qualified_name + "/" + arg_hash
-        memento_dict = self.mementos[qualified_name]
-        if arg_hash in memento_dict:
-            del memento_dict[arg_hash]
+        memento_dict = self.mementos.get(qualified_name)
+        if memento_dict is not None:
+            memento_dict.pop(arg_hash, None)
+            if not memento_dict:
+                del self.mementos[qualified_name]
         if memento_key in self.result:
             del self.result[memento_key]
         if memento_key in self.metadata:
@@ -182,7 +183,6 @@ class MemoryStorageBackend(StorageBackend):
             self.forget_call(
                 memento.invocation_metadata.fn_reference_with_args.fn_reference_with_arg_hash()
             )
-        self.mementos[qualified_name].clear()
 
     def to_dict(self):
         config = {"type": "memory"}
