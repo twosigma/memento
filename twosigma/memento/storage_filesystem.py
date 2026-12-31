@@ -33,7 +33,6 @@ import shutil
 import tempfile
 from pathlib import Path
 from typing import IO, Iterable, List, cast, Optional, Dict  # noqa: F401
-from urllib.parse import unquote
 from uuid import uuid4
 
 from .logging import log
@@ -242,10 +241,8 @@ class _FilesystemDataSource(DataSource):
         dir_path = self._get_non_versioned_path(directory)
         if not dir_path.is_dir():
             return []
-        escaped_key = self._escape_key(directory.key)
-        dir_prefix = (
-            (escaped_key + "/") if escaped_key and not escaped_key.endswith("/") else ""
-        )
+        prefix = directory.key.rstrip("/")
+        dir_prefix = prefix + "/" if prefix else ""
         if recursive:
 
             def walk_path_recursive():
@@ -260,7 +257,9 @@ class _FilesystemDataSource(DataSource):
                     for filename in filenames:
                         entry = (
                             dir_prefix
-                            + os.path.join(dirpath, filename)[len(dir_path_str) + 1 :]
+                            + os.path.join(dirpath, filename)[len(dir_path_str) + 1 :].replace(
+                                "%3A", ":"
+                            )
                         )
                         if entry.endswith(".link"):
                             entry = entry[0:-5]  # strip .link off end of string
@@ -284,8 +283,9 @@ class _FilesystemDataSource(DataSource):
                     if entry.name == ".versions" or entry.name == ".tmp":
                         continue
                     # Filter down to files that begin with file_prefix
-                    if entry.name.startswith(file_prefix):
-                        entry_name = unquote(entry.name)
+                    # Undo only the colon escaping applied by _escape_key.
+                    entry_name = entry.name.replace("%3A", ":")
+                    if entry_name.startswith(file_prefix):
                         if entry_name.endswith(".link"):
                             entry_name = entry_name[
                                 0:-5

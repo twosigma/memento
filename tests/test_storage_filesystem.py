@@ -22,6 +22,7 @@ import tempfile
 
 from twosigma.memento import Environment, ConfigurationRepository, FunctionCluster
 from twosigma.memento.reference import FunctionReferenceWithArguments
+from twosigma.memento.storage_base import DataSourceKey
 from twosigma.memento.storage_filesystem import FilesystemStorageBackend
 from tests.test_storage_backend import (
     StorageBackendTester,
@@ -170,6 +171,20 @@ class TestFilesystemDataSourceTest(DataSourceTester):
         shutil.rmtree(self.base_path)
         m.Environment.set(self.original_env)
         super().teardown_method()
+
+    def test_list_logical_key_names(self):
+        key = DataSourceKey("cache:1/run:10%20.linked")
+        self.data_source.output(key, self.data)
+        for directory in ("cache:1", "cache:1/"):
+            for recursive in (False, True):
+                keys = self.data_source.list_keys_nonversioned(
+                    DataSourceKey(directory),
+                    file_prefix="run:",
+                    recursive=recursive,
+                    endswith=".linked",
+                )
+                assert [key] == list(keys)
+                assert b"abc" == self.read_result(self.data_source.input_nonversioned(keys[0]))
 
     # The rest of the test methods come from DataSourceTester
 
