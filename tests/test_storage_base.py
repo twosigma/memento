@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import datetime
+import sys
 
 import pandas as pd
 import numpy as np
@@ -111,6 +112,23 @@ class TestMemoryCache:
         assert "tests.test_storage_base:fn_test1#de769e9c8c9b500e/{}".format(
             arg_hash
         ) == cache._cache_key_for_fn(fn_test1.fn_reference(), arg_hash)
+
+    def test_nested_dict_exceeding_memory_budget(self):
+        cache = MemoryCache(1)
+        memento = self.get_dummy_memento()
+        payload = {"label": "small", "data": {"blob": bytes(2 * 1024 * 1024)}}
+        cache.put(memento, payload, has_result=True)
+        assert cache.memory_usage == 0
+        with pytest.raises(KeyError):
+            cache.read_result(memento)
+
+    def test_shared_and_recursive_dict_values(self):
+        array = np.arange(1000)
+        payload = {"first": array, "second": array}
+        payload["self"] = payload
+        assert MemoryCache._estimate_object_size(payload) == (
+            sys.getsizeof(payload) + sys.getsizeof(array)
+        )
 
     def test_put_read_result(self):
         cache = MemoryCache(1)

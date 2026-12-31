@@ -1119,7 +1119,13 @@ class MemoryCache:
         return int(m * len(obj) + b)
 
     @staticmethod
-    def _estimate_object_size(obj: object) -> int:
+    def _estimate_object_size(obj: object, seen=None) -> int:
+        # Count shared payloads once and stop at recursive references.
+        if seen is None:
+            seen = set()
+        if id(obj) in seen:
+            return 0
+        seen.add(id(obj))
         if obj is None:
             return sys.getsizeof(None)
         elif isinstance(obj, Memento):
@@ -1133,28 +1139,19 @@ class MemoryCache:
         elif isinstance(obj, InMemoryPartition):
             result = 0
             for key in obj.list_keys():
-                result += MemoryCache._estimate_object_size(obj.get(key))
+                result += MemoryCache._estimate_object_size(obj.get(key), seen)
                 if not isinstance(result, int):
                     pass
             return sys.getsizeof(obj) + result
         elif isinstance(obj, dict):
             # Assume keys are small - estimate size of values
-            return sys.getsizeof(obj) + MemoryCache._estimate_object_size(obj.values())
+            return sys.getsizeof(obj) + sum(
+                MemoryCache._estimate_object_size(value, seen) for value in obj.values()
+            )
         elif isinstance(obj, list):
-            # To avoid iterating over the whole list, estimate the size by multiplying the size
-            # of the first element
-            result = 0
-            if hasattr(obj, "__len__"):
-                length = len(obj)
-                result += (
-                    length * MemoryCache._estimate_object_size(next(iter(obj)))
-                    if length > 0
-                    else 0
-                )
-            else:
-                i = obj  # type: Iterable
-                result += sum([MemoryCache._estimate_object_size(x) for x in i])
-            return sys.getsizeof(obj) + result
+            # Keep the existing first-element approximation for long lists.
+            sample = MemoryCache._estimate_object_size(obj[0], seen) if obj else 0
+            return sys.getsizeof(obj) + len(obj) * sample
         return sys.getsizeof(obj)
 
     @staticmethod
