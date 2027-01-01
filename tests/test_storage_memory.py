@@ -73,6 +73,18 @@ class TestStorageMemory(StorageBackendTester):
         assert self.backend.list_functions() == []
         assert self.backend.is_memoized(ref, "unknown") is False
 
+    def test_metadata_miss_does_not_create_a_bucket(self):
+        from tests.test_storage_backend import fn1
+
+        ref = fn1.fn_reference().with_args(1).fn_reference_with_arg_hash()
+        assert self.backend.read_metadata(ref, "tag") is None
+        assert not self.backend.metadata
+        self.backend.write_metadata(ref, "tag", b"value")
+        assert self.backend.read_metadata(ref, "tag") == b"value"
+        self.backend.forget_call(ref)
+        assert self.backend.read_metadata(ref, "tag") is None
+        assert not self.backend.metadata
+
     def test_make_url_for_result(self):
         # This test is not applicable for the memory store
         pass

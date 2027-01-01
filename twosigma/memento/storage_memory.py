@@ -101,8 +101,7 @@ class MemoryStorageBackend(StorageBackend):
     ) -> bytes:
         # Ignore retry_on_none since the in-memory metadata store is consistent.
         memento_key = self._get_memento_key(fn_with_arg_hash)
-        metadata_dict = self.metadata[memento_key]  # type: Dict[str, bytes]
-        return metadata_dict.get(key)
+        return self.metadata.get(memento_key, {}).get(key)
 
     def write_metadata(
         self,
