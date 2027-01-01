@@ -130,6 +130,17 @@ class TestMemoryCache:
             sys.getsizeof(payload) + sys.getsizeof(array)
         )
 
+    def test_heterogeneous_lists_inside_dict(self):
+        blob = bytes(2 * 1024 * 1024)
+        record = {"data": blob}
+        items = [None, record, record]
+        payload = {"items": items}
+        items.append(payload)
+        expected = sum(
+            sys.getsizeof(obj) for obj in (payload, items, None, record, blob)
+        )
+        assert MemoryCache._estimate_object_size(payload) == expected
+
     def test_put_read_result(self):
         cache = MemoryCache(1)
         memento = self.get_dummy_memento()

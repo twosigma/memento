@@ -1149,8 +1149,14 @@ class MemoryCache:
                 MemoryCache._estimate_object_size(value, seen) for value in obj.values()
             )
         elif isinstance(obj, list):
+            # Small heterogeneous lists can hide a large nested dictionary
+            # after a tiny first item. Share the traversal's cycle guard.
+            if len(obj) <= 64:
+                return sys.getsizeof(obj) + sum(
+                    MemoryCache._estimate_object_size(item, seen) for item in obj
+                )
             # Keep the existing first-element approximation for long lists.
-            sample = MemoryCache._estimate_object_size(obj[0], seen) if obj else 0
+            sample = MemoryCache._estimate_object_size(obj[0], seen)
             return sys.getsizeof(obj) + len(obj) * sample
         return sys.getsizeof(obj)
 
